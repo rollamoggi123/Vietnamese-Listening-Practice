@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>越南語聽力實戰題庫 (Level 1)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background-color: #FDFBF7;
+    color: #2D3748;
+}
+.font-serif-tc {
+    font-family: 'Noto Serif TC', serif;
+}
+.chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+    height: 300px;
+    max-height: 400px;
+}
+@media (min-width: 768px) {
+    .chart-container {
+        height: 350px;
+    }
+}
+.blur-text {
+    filter: blur(6px);
+    cursor: pointer;
+    user-select: none;
+    transition: filter 0.3s ease;
+}
+.blur-text.revealed {
+    filter: blur(0);
+    user-select: text;
+}
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+    animation: fadeIn 0.4s ease-out forwards;
+}
+</style>
+<script>
+tailwind.config = {
+    theme: {
+        extend: {
+            colors: {
+                'vn-primary': '#3A5A40',
+                'vn-secondary': '#A3B18A',
+                'vn-accent': '#D97757',
+                'vn-bg': '#FDFBF7',
+                'vn-surface': '#FFFFFF',
+                'vn-highlight': '#F2E8CF'
+            }
+        }
+    }
+}
+</script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- Chosen Palette: Warm Neutrals with Forest Green and Terracotta Accents (Background: #FDFBF7, Primary: #3A5A40, Accent: #D97757) -->
+<!-- Application Structure Plan: Dual-view SPA. View 1 is an analytical dashboard. View 2 is the Practice Arena. Part 2 integrates the Quiz UI (Options A/B/C/D) with the Dialogue UI. The Vietnamese question text is now blurred initially to force pure listening comprehension, addressing the requirement to hide Vietnamese text before answering. -->
+<!-- Visualization & Content Choices: Layout prioritizes immediate interaction. Sidebar is heavily compressed. Answering options are pinned to the top. Audio uses hidden DOM element to prevent CORS/iOS playback issues. NO SVG/Mermaid used. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+<nav class="bg-vn-primary text-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-2 sm:py-3 flex justify-between items-center">
+        <div class="flex items-center space-x-2 sm:space-x-3">
+            <span class="text-xl sm:text-2xl">🎧</span>
+            <h1 class="text-lg sm:text-xl font-bold tracking-wide font-serif-tc">越語聽力特訓 (Part 1 & 2)</h1>
+        </div>
+        <div class="flex space-x-2 sm:space-x-4">
+            <button onclick="app.switchTab('dashboard')" id="tab-dashboard" class="px-3 sm:px-4 py-1.5 sm:py-2 text-sm sm:text-base rounded-lg font-medium transition-all bg-vn-accent text-white shadow-inner">📊 學習分析</button>
+            <button onclick="app.switchTab('practice')" id="tab-practice" class="px-3 sm:px-4 py-1.5 sm:py-2 text-sm sm:text-base rounded-lg font-medium transition-all hover:bg-white/20 text-white/90">🎯 實戰演練</button>
+        </div>
+    </div>
+</nav>
+
+<audio id="global-audio-player" class="hidden" preload="auto"></audio>
+
+<main class="flex-grow flex flex-col max-w-7xl mx-auto w-full p-2 sm:p-4 lg:p-6">
+
+    <div id="view-dashboard" class="flex-grow flex flex-col space-y-8 animate-fade-in">
+        <section class="bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
+            <h2 class="text-3xl text-vn-primary mb-4 font-serif-tc font-bold">歡迎來到越語聽力特訓中心</h2>
+            <p class="text-lg leading-relaxed text-gray-600 mb-8">
+                本系統專為瞄準高分的學習者設計。題庫分為兩大模組：Part 1（單句問答）訓練瞬間反應與單字捕捉；Part 2（情境對話）著重邏輯推演與上下文。請先透過圖表了解題庫分佈，再進入「實戰演練」進行高強度訓練。
+            </p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <div class="bg-vn-bg p-6 rounded-xl border border-vn-highlight flex flex-col items-center justify-center">
+                    <h3 class="text-xl font-bold text-vn-primary mb-6">測驗題型佔比 (Question Types)</h3>
+                    <div class="chart-container w-full">
+                        <canvas id="typeChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-vn-bg p-6 rounded-xl border border-vn-highlight flex flex-col justify-center">
+                    <h3 class="text-xl font-bold text-vn-primary mb-4">📈 高分通關策略 (Step-by-Step)</h3>
+                    <ul class="space-y-5 text-gray-700">
+                        <li class="flex items-start">
+                            <span class="text-vn-accent text-xl mr-3">❶</span>
+                            <div>
+                                <strong class="block text-gray-900">虛主詞與情境預判</strong>
+                                <p class="text-sm mt-1">聽力首句常決定對話走向。必須秒懂 <code>Trời mưa</code> (天氣)、<code>Đã đến giờ</code> (時間) 等虛主詞句型。</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-vn-accent text-xl mr-3">❷</span>
+                            <div>
+                                <strong class="block text-gray-900">盲聽與作答測驗</strong>
+                                <p class="text-sm mt-1">Part 2 提供了題目與選項。請先播放下方對話音檔，再選出正確答案。作答完畢後再點開模糊文字對答案。</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-vn-accent text-xl mr-3">❸</span>
+                            <div>
+                                <strong class="block text-gray-900">Step-by-Step 語法拆解</strong>
+                                <p class="text-sm mt-1">每題皆附帶結構拆解。從代名詞對應 (Anh/Tôi) 到動詞包夾 (đã... chưa)，建立直覺反射神經。</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- 實戰演練區 (雙欄佈局) -->
+    <div id="view-practice" class="flex-grow hidden flex-row gap-3 sm:gap-4 h-[calc(100vh-90px)] min-h-[500px]">
+        
+        <!-- 極度縮小的左側列表 -->
+        <aside class="w-[25%] sm:w-32 md:w-40 lg:w-48 flex flex-col bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden h-full shrink-0">
+            <div class="bg-vn-primary p-2 sm:p-3 text-white text-center shadow-md z-10">
+                <h3 class="font-bold text-xs sm:text-sm tracking-wide">題庫 (30題)</h3>
+            </div>
+            <!-- 統計區塊 -->
+            <div id="stats-container" class="bg-gray-50 p-2 border-b border-gray-200 text-[10px] sm:text-xs shadow-inner">
+                <div class="mb-1 font-bold text-vn-primary flex justify-between"><span>P1:</span> <span id="stat-p1">0對/0錯(0%)</span></div>
+                <div class="font-bold text-vn-accent flex justify-between"><span>P2:</span> <span id="stat-p2">0對/0錯(0%)</span></div>
+            </div>
+            <div class="flex-grow overflow-y-auto scrollbar-hide p-1.5 sm:p-2 space-y-1.5 sm:space-y-2" id="question-list">
+            </div>
+        </aside>
+
+        <!-- 彈性的右側作答區 -->
+        <section class="flex-1 flex flex-col bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden h-full">
+            <div class="p-3 sm:p-4 border-b border-gray-100 bg-vn-bg flex justify-between items-center z-10 shrink-0">
+                <div>
+                    <h2 id="detail-title" class="text-lg sm:text-xl text-vn-primary font-bold font-serif-tc">請從左側選擇題目</h2>
+                    <p id="detail-subtitle" class="text-gray-500 mt-0.5 font-medium text-xs sm:text-sm">載入中...</p>
+                </div>
+            </div>
+            <div id="content-container" class="flex-grow overflow-y-auto p-3 sm:p-5 bg-white">
+                <div class="flex items-center justify-center h-full text-gray-400 text-sm sm:text-lg">
+                    👈 請點擊左側列表開始高強度訓練
+                </div>
+            </div>
+        </section>
+    </div>
+
+</main>
+
+<script>
+// 整合 Part 1 與 Part 2 完整題庫
+const db = {
+    part1: [
+        { id: 1, text: "Anh tên là gì?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775570009/01_Anh_t%C3%AAn_l%C3%A0_g%C3%AC_kgavbr.mp3", opts: ["Chị ấy tên là Vân.", "Anh ấy tên là Tân.", "Tôi tên là Dân."], ans: 2, exp: "Step-by-Step 拆解：\n1. 人稱對應：問句用 Anh (你)，答句必須用 Tôi (我)。" },
+        { id: 2, text: "Em sinh năm bao nhiêu?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775570726/02_Em_sinh_n%C4%83m_bao_nhi%C3%AAu_l7glxp.mp3", opts: ["Em sinh năm 2002.", "Cô ấy sinh ngày 22.", "Em sinh tháng 12."], ans: 0, exp: "Step-by-Step 拆解：\n1. 時間量詞捕捉：năm (年) 是關鍵字。只有選項 A 回答年份。" },
+        { id: 3, text: "Anh đến VN khi nào?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775570983/03_Anh_%C4%91%E1%BA%BFn_VN_khi_n%C3%A0o_frutsp.mp3", opts: ["Tôi đến VN cách đây 3 tuần.", "Tôi sẽ đến VN vào tuần sau.", "Tôi đến VN thứ Bảy tuần sau."], ans: 0, exp: "Step-by-Step 拆解：\n1. 疑問詞：Khi nào 問過去或未來。配合動詞 đến (已經到達)，可知問過去。\n2. 時間副詞：cách đây 指過去 (距今...)。" },
+        { id: 4, text: "Anh đi Hà Nội làm gì?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775571278/04_Anh_%C4%91i_H%C3%A0_N%E1%BB%99i_l%C3%A0m_g%C3%AC_meicwo.mp3", opts: ["Tôi thăm chị gái tôi.", "Chị gái tôi ở Hà Nội.", "Tôi và chị gái đi Hà Nội."], ans: 0, exp: "Step-by-Step 拆解：\n1. 疑問詞：làm gì 問目的 (做什麼)。\n2. 回答：thăm (探望) 表達動作目的。" },
+        { id: 5, text: "Em thích mùa nào?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775571360/05_Em_th%C3%ADch_m%C3%B9a_n%C3%A0o_dacasa.mp3", opts: ["Em thích mùa hè.", "Mùa hè rất nóng.", "Năm nay rất nóng."], ans: 0, exp: "Step-by-Step 拆解：\n1. 關鍵字：mùa (季節) 對應 mùa hè (夏天)。\n2. 句型對應：問 thích (喜歡)，答句重複 thích。" },
+        { id: 6, text: "Chị có gặp cô ấy không?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775571492/06_Ch%E1%BB%8B_c%C3%B3_g%E1%BA%B7p_c%C3%B4_%E1%BA%A5y_kh%C3%B4ng_rqpous.mp3", opts: ["Thỉnh thoảng tôi có gặp.", "Tôi định gặp vào sáng mai.", "Tôi luôn muốn gặp."], ans: 0, exp: "Step-by-Step 拆解：\n1. 句型：có... không 問事實(是否)。\n2. 回答：thỉnh thoảng (偶爾) có gặp (有見面) 是針對事實的回答。" },
+        { id: 7, text: "Anh học tiếng Việt bao lâu rồi?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775571617/07_Anh_h%E1%BB%8Dc_ti%E1%BA%BFng_Vi%E1%BB%87t_bao_l%C3%A2u_r%E1%BB%93i_xdutf1.mp3", opts: ["6 tháng nữa ạ!", "Cách đây 6 tháng ạ!", "Từ thứ Sáu tuần trước ạ!"], ans: 1, exp: "Step-by-Step 拆解：\n1. 疑問詞：bao lâu rồi 問已經持續多久的時間段。\n2. 陷阱：應選一段時間，選項B (Cách đây 6 tháng) 最接近過去的持續時間表達。" },
+        { id: 8, text: "Người ở cạnh nhà gọi là gì?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775571728/08_Ng%C6%B0%E1%BB%9Di_%E1%BB%9F_c%E1%BA%A1nh_nh%C3%A0_g%E1%BB%8Di_l%C3%A0_g%C3%AC_hglbec.mp3", opts: ["Gọi là hàng xóm.", "Gọi là họ hàng.", "Gọi là bạn bè."], ans: 0, exp: "Step-by-Step 拆解：\n1. 單字釋義：Người ở cạnh nhà (住在隔壁的人)。\n2. 單字對應：hàng xóm = 鄰居。" },
+        { id: 9, text: "Chữ 'Bố' có thanh gì?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775571814/09_Ch%E1%BB%AF_B%E1%BB%91_c%C3%B3_thanh_g%C3%AC_ioaqgq.mp3", opts: ["Thanh ngang.", "Thanh huyền.", "Thanh sắc."], ans: 2, exp: "Step-by-Step 拆解：\n1. 聲調辨識：Bố 上的聲調符號 (´)。\n2. 聲調名稱：thanh sắc (銳聲) 是右上往左下的撇。" },
+        { id: 10, text: "Anh ấy đã ở Mỹ 3 năm.", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775571933/10_Anh_%E1%BA%A5y_%C4%91%C3%A3_%E1%BB%9F_M%E1%BB%B9_3_n%C4%83m._rdwlkv.mp3", opts: ["Anh ấy có sống ở Mỹ 3 năm.", "Anh ấy sống ở Mỹ 3 năm rồi.", "Anh ấy sẽ sống ở Mỹ 3 năm."], ans: 1, exp: "Step-by-Step 拆解：\n1. 時態轉換：đã... (已經...) 對應句尾的 ...rồi (了)。" },
+        { id: 11, text: "Họ không có tiền mua nhà.", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572016/11_H%E1%BB%8D_kh%C3%B4ng_c%C3%B3_ti%E1%BB%81n_mua_nh%C3%A0._z0iokf.mp3", opts: ["Họ không có tiền mua căn nhà đó.", "Họ không mua dù có tiền.", "Họ sẽ mua vì có tiền."], ans: 0, exp: "Step-by-Step 拆解：\n1. 語意理解：không có tiền (沒錢) 是核心。選項 A 完美保留此含意。" },
+        { id: 12, text: "Tôi rất thích mắm tôm.", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572120/12_T%C3%B4i_r%E1%BA%A5t_th%C3%ADch_m%E1%BA%AFm_t%C3%B4m._vqblgj.mp3", opts: ["Người nói không ăn được.", "Người nói rất thích mắm tôm.", "Người nói chắc là ăn được."], ans: 1, exp: "Step-by-Step 拆解：\n1. 聽力重點：thích (喜歡)。選項 B 直接複述了核心語意。" },
+        { id: 13, text: "Chiếc xe này không mới.", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572216/13_Chi%E1%BA%BFc_xe_n%C3%A0y_kh%C3%B4ng_m%E1%BB%9Bi._xshtxo.mp3", opts: ["Chiếc xe này mới.", "Chiếc xe này cũ.", "Chiếc xe này hơi cũ."], ans: 1, exp: "Step-by-Step 拆解：\n1. 反義詞替換：không mới (不新) = cũ (舊)。" },
+        { id: 14, text: "Họ để dành tiền đi du lịch.", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572388/14_H%E1%BB%8D_%C4%91%E1%BB%83_d%C3%A0nh_ti%E1%BB%81n_%C4%91i_du_l%E1%BB%8Bch_ladveh.mp3", opts: ["Họ không có tiền đi du lịch.", "Họ phải để dành tiền.", "Họ không đi để mua nhà."], ans: 1, exp: "Step-by-Step 拆解：\n1. 關鍵字：để dành (存錢)。選項 B 完美對應。" },
+        { id: 15, text: "Ai ở đây cũng thích cô Lan.", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572550/15_Ai_%E1%BB%9F_%C4%91%C3%A2y_c%C5%A9ng_th%C3%ADch_c%C3%B4_Lan_dfd7jx.mp3", opts: ["Ở đây ai cũng thích cô Lan.", "Ai cũng thích cô Lan ở đây.", "Không ai thích cô Lan ở đây."], ans: 0, exp: "Step-by-Step 拆解：\n1. 語法結構：Ai + cũng (誰都.../任何人)。\n2. 句型轉換：將副詞 ở đây 移至句首，語意不變。" },
+        { id: 16, text: "Bây giờ là mấy giờ?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572658/16_B%C3%A2y_gi%E1%BB%9D_l%C3%A0_m%E1%BA%A5y_gi%E1%BB%9D_ikb5ot.mp3", opts: ["Bây giờ là tám giờ.", "Tôi đi lúc tám giờ.", "Hôm nay ngày tám."], ans: 0, exp: "Step-by-Step 拆解：\n1. 疑問詞：mấy giờ 問現在幾點。直接回答時間即可。" },
+        { id: 17, text: "Gia đình anh có mấy người?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572780/17_Gia_%C4%91%C3%ACnh_anh_c%C3%B3_m%E1%BA%A5y_ng%C6%B0%E1%BB%9Di_s4qo30.mp3", opts: ["Gia đình tôi có bốn người.", "Tôi có bốn anh trai.", "Nhà tôi ở quận bốn."], ans: 0, exp: "Step-by-Step 拆解：\n1. 疑問詞：mấy người 問人數。答句必須包含數字+ người。" },
+        { id: 18, text: "Hôm nay trời thế nào?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572857/18_H%C3%B4m_nay_tr%E1%BB%9Di_th%E1%BA%BF_n%C3%A0o_kyvghr.mp3", opts: ["Trời mưa rồi.", "Hôm nay thứ Ba.", "Tôi rất khỏe."], ans: 0, exp: "Step-by-Step 拆解：\n1. 疑問詞：thế nào (如何/怎麼樣)。配合 trời (天)，即詢問天氣。\n2. 天氣詞彙：mưa (下雨)。" },
+        { id: 19, text: "Anh làm nghề gì?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572919/19_Anh_l%C3%A0m_ngh%E1%BB%81_g%C3%AC_bmlfym.mp3", opts: ["Tôi là kỹ sư.", "Tôi đang làm việc.", "Tôi làm ở công ty."], ans: 0, exp: "Step-by-Step 拆解：\n1. 疑問詞：nghề gì 問職業。kỹ sư (工程師) 是唯一表示職業的選項。" },
+        { id: 20, text: "Quyển sách này bao nhiêu tiền?", audio: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775572996/20_Quy%E1%BB%83n_s%C3%A1ch_n%C3%A0y_bao_nhi%C3%AAu_ti%E1%BB%81n_sgqsue.mp3", opts: ["Hai mươi nghìn đồng.", "Hai mươi quyển sách.", "Sách này rất hay."], ans: 0, exp: "Step-by-Step 拆解：\n1. 疑問詞：bao nhiêu tiền 問價錢。回答必須有數字與貨幣單位 nghìn đồng。" }
+    ],
+    part2: [
+        { 
+            id: 21, context: "時間推算與日常行程", 
+            text: "Ngày mai, bạn sinh viên nữ sẽ đến trường lúc mấy giờ?", 
+            opts: ["12 giờ.", "12 giờ kém 15.", "1 giờ.", "1 giờ 30."], ans: 1, 
+            exp: "Step-by-Step 拆解：\n1. 聽力關鍵字：kém 是「差」，12 giờ kém 15 = 差15分12點(11:45)。",
+            lines: [
+                { s: "Nam", vn: "Em đã xem lịch học ngày mai chưa? Mấy giờ lớp mình bắt đầu?", zh: "妳看明天的課表了嗎？我們班幾點開始？", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775578277/01-1_Em_%C4%91%C3%A3_xem_l%E1%BB%8Bch_h%E1%BB%8Dc_ng%C3%A0y_mai_ch%C6%B0a_M%E1%BA%A5y_gi%E1%BB%9D_l%E1%BB%9Bp_m%C3%ACnh_b%E1%BA%AFt_%C4%91%E1%BA%A7u_wrsccc.mp3", g: "Step-by-Step 拆解：\n1. 動詞包夾：đã... chưa (已經...了嗎) 包夾動詞 xem (看)。\n2. 時間詞：ngày mai (明天)。" },
+                { s: "Nữ", vn: "Dạ rồi ạ. Lớp bắt đầu lúc 12 giờ, nhưng giảng viên yêu cầu sinh viên phải đến trường trước 15 phút để điểm danh.", zh: "看了。12 點開始，但講師要求學生提前 15 分鐘到校點名。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775578277/01-2_N%E1%BB%AF_D%E1%BA%A1_r%E1%BB%93i_%E1%BA%A1._L%E1%BB%9Bp_b%E1%BA%AFt_%C4%91%E1%BA%A7u_l%C3%BAc_12_gi%E1%BB%9D_nh%C6%B0ng_gi%E1%BA%A3ng_vi%C3%AAn_y%C3%AAu_c%E1%BA%A7u_sinh_vi%C3%AAn_ph%E1%BA%A3i_%C4%91%E1%BA%BFn_tr%C6%B0%E1%BB%9Dng_tr%C6%B0%E1%BB%9Bc_15_ph%C3%BAt_%C4%91%E1%BB%83_%C4%91i%E1%BB%83m_danh._f7bbmy.mp3", g: "Step-by-Step 拆解：\n1. 使役動詞：yêu cầu (要求) + 受詞 + phải (必須) + V。\n2. 目的：để (為了) + điểm danh (點名)。" }
+            ]
+        },
+        { 
+            id: 22, context: "醫院報到流程順序", 
+            text: "Sau khi nói chuyện với cô y tá, người đàn ông sẽ đi đâu trước?", 
+            opts: ["Phòng nhận bệnh.", "Phòng khám mắt.", "Phòng chụp X quang.", "Phòng đo huyết áp."], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 順序邏輯：sau khi (之後) + đi đâu trước (先去哪)。護士指示先去 phòng nhận bệnh (掛號室) 拿本子。",
+            lines: [
+                { s: "Nữ (Y tá)", vn: "Chào anh. Anh đi khám mắt phải không? Anh đã lấy sổ khám bệnh chưa?", zh: "先生您好。您是來看眼睛的嗎？您拿病歷本了嗎？", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775578613/2-1-1_N%E1%BB%AF_Y_t%C3%A1_Ch%C3%A0o_anh._Anh_%C4%91i_kh%C3%A1m_m%E1%BA%AFt_ph%E1%BA%A3i_kh%C3%B4ng_Anh_%C4%91%C3%A3_l%E1%BA%A5y_s%E1%BB%95_kh%C3%A1m_b%E1%BB%87nh_ch%C6%B0a_kn0hcf.mp3", g: "Step-by-Step 拆解：\n1. 專有名詞：khám mắt (看眼科)。\n2. 附加問句：phải không (是嗎) 放句尾確認。" },
+                { s: "Nam", vn: "Chưa cô ạ. Tôi vừa mới tới.", zh: "還沒。我剛到。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775578613/2-2-2Nam_Ch%C6%B0a_c%C3%B4_%E1%BA%A1._T%C3%B4i_v%E1%BB%ABa_m%E1%BB%9Bi_t%E1%BB%9Bi._lkcvtv.mp3", g: "Step-by-Step 拆解：\n1. 副詞：vừa mới (剛剛) + V(tới)。" },
+                { s: "Nữ (Y tá)", vn: "Vậy anh vui lòng sang phòng nhận bệnh ở dãy nhà bên kia để lấy sổ trước nhé, sau đó mới quay lại đây để đo huyết áp.", zh: "那麻煩您先到對面那棟的掛號室拿本子，然後再回這裡量血壓。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775578613/2-2-3N%E1%BB%AF_Y_t%C3%A1_V%E1%BA%ADy_anh_vui_l%C3%B2ng_sang_ph%C3%B2ng_nh%E1%BA%ADn_b%E1%BB%87nh_%E1%BB%9F_d%C3%A3y_nh%C3%A0_b%C3%AAn_kia_%C4%91%E1%BB%83_l%E1%BA%A5y_s%E1%BB%95_tr%C6%B0%E1%BB%9Bc_nh%C3%A9_sau_%C4%91%C3%B3_m%E1%BB%9Bi_quay_l%E1%BA%A1i_%C4%91%C3%A2y_%C4%91%E1%BB%83_%C4%91o_huy%E1%BA%BFt_%C3%A1p._pfftts.mp3", g: "Step-by-Step 拆解：\n1. 禮貌祈使：vui lòng (請) + V。\n2. 順序邏輯：sau đó (在那之後) + mới (才) + V。" }
+            ]
+        },
+        { 
+            id: 23, context: "社交禮儀：請求允許告辭", 
+            text: "Bạn sẽ nói gì với người đó? (Xin phép về trước)", 
+            opts: ["Xin phép bác, cháu có chút việc phải đi ạ!", "Tạm biệt bác. Hẹn gặp lại sau nhé!", "Xin chào, bác đừng nói nữa.", "Bác cứ đi đi!"], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 請求用語：Xin phép (請求允許/告辭)。選項A是向長輩告辭的最標準說法。",
+            lines: [
+                { s: "Nam", vn: "Trời ơi, đã đến giờ cháu phải đi đón con rồi.", zh: "天啊，已經到我得去接小孩的時間了。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580067/23-01Tr%E1%BB%9Di_%C6%A1i_%C4%91%C3%A3_%C4%91%E1%BA%BFn_gi%E1%BB%9D_ch%C3%A1u_ph%E1%BA%A3i_%C4%91i_%C4%91%C3%B3n_con_r%E1%BB%93i._cc8l5r.mp3", g: "Step-by-Step 拆解：\n1. 虛主詞概念延伸：Đã đến giờ (已經到...的時間了)。\n2. 助動詞：phải (必須) + V。" },
+                { s: "Nữ", vn: "Vậy cháu mau vào xin phép bác để về trước đi.", zh: "那你快進去向伯伯請求允許先回家吧。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580068/23-02_V%E1%BA%ADy_ch%C3%A1u_mau_v%C3%A0o_xin_ph%C3%A9p_b%C3%A1c_%C4%91%E1%BB%83_v%E1%BB%81_tr%C6%B0%E1%BB%9Bc_%C4%91i._whzbhz.mp3", g: "Step-by-Step 拆解：\n1. 社交必考字：Xin phép (請求允許/告辭)。\n2. 目的子句：để (為了) + về trước (先回去)。" }
+            ]
+        },
+        { 
+            id: 24, context: "社交禮儀：請求幫忙", 
+            text: "Bạn sẽ nói gì với người đi bên cạnh? (Nhờ mở cửa)", 
+            opts: ["Xin lỗi, anh làm ơn mở cửa giùm!", "Xin lỗi, anh cho tôi mở cửa ạ!", "Cám ơn. Anh mở cửa cũng được ạ!", "Không sao. Tôi mở cửa giùm anh!"], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 祈使句型：Làm ơn (勞煩/拜託) + 動詞 (mở cửa) + giùm (幫忙)。",
+            lines: [
+                { s: "Nam", vn: "Anh ơi, em đang cầm nhiều đồ nặng quá. Anh làm ơn mở cửa thang máy giùm em với!", zh: "哥，我手上拿太多重物了。請你幫我開一下電梯門好嗎！", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580301/24-01_Anh_%C6%A1i_em_%C4%91ang_c%E1%BA%A7m_nhi%E1%BB%81u_%C4%91%E1%BB%93_n%E1%BA%B7ng_qu%C3%A1._Anh_l%C3%A0m_%C6%A1n_m%E1%BB%9F_c%E1%BB%ADa_thang_m%C3%A1y_gi%C3%B9m_em_v%E1%BB%9Bi_zl064h.mp3", g: "Step-by-Step 拆解：\n1. 進行式：Đang + V (cầm)。\n2. 委婉請求：Làm ơn (拜託) + V + giùm (幫忙) + em + với。" },
+                { s: "Nữ", vn: "Được chứ, để anh giữ cửa cho em.", zh: "沒問題，我幫你拉住門。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580301/24-02_%C4%90%C6%B0%E1%BB%A3c_ch%E1%BB%A9_%C4%91%E1%BB%83_anh_gi%E1%BB%AF_c%E1%BB%ADa_cho_em._iz7daf.mp3", g: "Step-by-Step 拆解：\n1. 答應語：Được chứ (當然可以)。\n2. 介系詞：cho em (為你，介系詞補語)。" }
+            ]
+        },
+        { 
+            id: 25, context: "課堂互動：發問用語", 
+            text: "Bạn sẽ nói thế nào với giáo viên? (Muốn đặt câu hỏi)", 
+            opts: ["Thưa cô, cho em hỏi một chút, được không ạ?", "Thưa cô, em có câu hỏi, được không hả?", "Thưa cô, em muốn hỏi cô, không sao chứ?", "Thưa cô, em hỏi cô một chút nhé?"], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 尊稱句型：Thưa cô (報告老師)。\n2. 請求同意：cho em hỏi (允許我發問) + được không ạ (可以嗎)。",
+            lines: [
+                { s: "Nam", vn: "Thưa cô, chỗ này em vẫn chưa hiểu rõ. Cho em hỏi một chút được không ạ?", zh: "報告老師，這裡我還是不太清楚。可以讓我問一下嗎？", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580470/25-01Th%C6%B0a_c%C3%B4_ch%E1%BB%97_n%C3%A0y_em_v%E1%BA%ABn_ch%C6%B0a_hi%E1%BB%83u_r%C3%B5._Cho_em_h%E1%BB%8Fi_m%E1%BB%99t_ch%C3%BAt_%C4%91%C6%B0%E1%BB%A3c_kh%C3%B4ng_%E1%BA%A1_cwefyb.mp3", g: "Step-by-Step 拆解：\n1. 敬語發語詞：Thưa cô (報告老師)。\n2. 狀態副詞：Vẫn chưa (仍然還沒)。\n3. 徵詢同意：Cho em (讓我) + V + được không ạ (可以嗎)。" },
+                { s: "Nữ (Giáo viên)", vn: "Được chứ Nam, em cứ đặt câu hỏi đi.", zh: "當然可以，Nam 你就提問吧。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580471/25-02_%C4%90%C6%B0%E1%BB%A3c_ch%E1%BB%A9_Nam_em_c%E1%BB%A9_%C4%91%E1%BA%B7t_c%C3%A2u_h%E1%BB%8Fi_%C4%91i._bfuygr.mp3", g: "Step-by-Step 拆解：\n1. 鼓勵語氣：Cứ (儘管/就) + V + đi (吧)。" }
+            ]
+        },
+        { 
+            id: 26, context: "餐廳互動：請人遞物", 
+            text: "Bạn sẽ nói gì với người ngồi gần chai nước tương?", 
+            opts: ["Nhờ bạn đưa giùm tôi chai nước tương!", "Tôi muốn sử dụng nước tương ở chỗ đó, được không ạ?", "Xin bạn hãy chuyển chai nước tương ở chỗ đó đi!", "Tôi cần một ít nước tương, được không ạ?"], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 拜託語氣：Nhờ bạn (拜託你)。\n2. 動作要求：đưa giùm (遞過來幫忙)。",
+            lines: [
+                { s: "Nam", vn: "Bạn ơi, nhờ bạn đưa giùm tôi chai nước tương ở gần chỗ bạn với!", zh: "同學，拜託你遞給我一下你附近那瓶醬油！", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580783/26-01_B%E1%BA%A1n_%C6%A1i_nh%E1%BB%9D_b%E1%BA%A1n_%C4%91%C6%B0a_gi%C3%B9m_t%C3%B4i_chai_n%C6%B0%E1%BB%9Bc_t%C6%B0%C6%A1ng_%E1%BB%9F_g%E1%BA%A7n_ch%E1%BB%97_b%E1%BA%A1n_v%E1%BB%9Bi_g50dyj.mp3", g: "Step-by-Step 拆解：\n1. 委婉請求：Nhờ bạn (拜託你)。\n2. 複合動作：Đưa giùm (遞過來+幫忙)。" },
+                { s: "Nữ", vn: "Đây này, của bạn đây.", zh: "給，這是你的。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775580783/26-02_%C4%90%C3%A2y_n%C3%A0y_c%E1%BB%A7a_b%E1%BA%A1n_%C4%91%C3%A2y._gfpsip.mp3", g: "Step-by-Step 拆解：\n1. 遞物常用語：Của bạn đây (這是你的)。" }
+            ]
+        },
+        { 
+            id: 27, context: "新聞聽取：條件與對象", 
+            text: "Báo Sức khỏe và Đời sống đã khảo sát những ai?", 
+            opts: ["Những người từ 15 tuổi trở lên.", "Những người trên 50 tuổi.", "Những người từ 25 tuổi trở xuống.", "Tất cả mọi người."], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 範圍用語：từ 15 tuổi trở lên (從15歲以上)。聽取新聞播報數字是關鍵考點。",
+            lines: [
+                { s: "Nam", vn: "Này Lan, em đã đọc báo Sức khỏe và Đời sống sáng nay chưa?", zh: "欸 Lan，妳讀今天早上的《健康與生活》報紙了嗎？", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775581121/27-01N%C3%A0y_Lan_em_%C4%91%C3%A3_%C4%91%E1%BB%8Dc_b%C3%A1o_S%E1%BB%A9c_kh%E1%BB%8Fe_v%C3%A0_%C4%90%E1%BB%9Di_s%E1%BB%91ng_s%C3%A1ng_nay_ch%C6%B0a_xa2zyp.mp3", g: "Step-by-Step 拆解：\n1. 過去完成問句：Đã... chưa (已經...了嗎)。" },
+                { s: "Nữ", vn: "Dạ rồi ạ. Họ vừa công bố khảo sát về các công dân từ 15 tuổi trở lên đúng không anh?", zh: "讀了。他們剛公布了關於 15 歲以上公民的調查對嗎？", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775581122/27-02_D%E1%BA%A1_r%E1%BB%93i_%E1%BA%A1._H%E1%BB%8D_v%E1%BB%ABa_c%C3%B4ng_b%E1%BB%91_kh%E1%BA%A3o_s%C3%A1t_v%E1%BB%81_c%C3%A1c_c%C3%B4ng_d%C3%A2n_t%E1%BB%AB_15_tu%E1%BB%95i_tr%E1%BB%9F_l%C3%AAn_%C4%91%C3%BAng_kh%C3%B4ng_anh_jvpiwh.mp3", g: "Step-by-Step 拆解：\n1. 近過去式：Vừa công bố (剛公布)。\n2. 範圍片語：Từ... trở lên (從...以上)。聽力常考數字陷阱。" }
+            ]
+        },
+        { 
+            id: 28, context: "新聞聽取：對比與變化", 
+            text: "Kết quả của cuộc khảo sát cho biết điều gì?", 
+            opts: ["Suy nghĩ về điều quan trọng nhất thay đổi theo lứa tuổi.", "Mọi người chia sẻ với nhau về điều quan trọng.", "Thanh thiếu niên luôn nghĩ điều quan trọng là tiền.", "Điều quan trọng nhất sẽ không bao giờ thay đổi."], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 邏輯歸納：女方說「這證明人的想法會隨年齡改變 (thay đổi theo lứa tuổi)」，對應選項 A。",
+            lines: [
+                { s: "Nam", vn: "Đúng rồi. Kết quả cho thấy thanh niên coi trọng ngoại hình, còn người già thì quan tâm sức khỏe nhất.", zh: "對。結果顯示年輕人看重外表，而老人則最關心健康。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775581548/28-01_%C4%90%C3%BAng_r%E1%BB%93i._K%E1%BA%BFt_qu%E1%BA%A3_cho_th%E1%BA%A5y_thanh_ni%C3%AAn_coi_tr%E1%BB%8Dng_ngo%E1%BA%A1i_h%C3%ACnh_c%C3%B2n_ng%C6%B0%E1%BB%9Di_gi%C3%A0_th%C3%AC_quan_t%C3%A2m_s%E1%BB%A9c_kh%E1%BB%8Fe_nh%E1%BA%A5t._kw7l9o.mp3", g: "Step-by-Step 拆解：\n1. 報告動詞：Cho thấy (顯示)。\n2. 程度副詞：nhất (最) 放句尾。" },
+                { s: "Nữ", vn: "Điều này chứng tỏ suy nghĩ con người thay đổi theo lứa tuổi anh nhỉ.", zh: "這證明了人的想法會隨年齡改變呢。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775581548/28-02_%C4%90i%E1%BB%81u_n%C3%A0y_ch%E1%BB%A9ng_t%E1%BB%8F_suy_ngh%C4%A9_con_ng%C6%B0%E1%BB%9Di_thay_%C4%91%E1%BB%95i_theo_l%E1%BB%A9a_tu%E1%BB%95i_anh_nh%E1%BB%89._gzvmwc.mp3", g: "Step-by-Step 拆解：\n1. 邏輯動詞：Chứng tỏ (證明)。\n2. 介系詞片語：Thay đổi theo (隨著...改變)。" }
+            ]
+        },
+        { 
+            id: 29, context: "校園情境：抱怨與對比", 
+            text: "Điều gì làm cho người học sợ học lịch sử?", 
+            opts: ["Phải nhớ mọi chi tiết.", "Phải nhớ tên sự kiện và nhân vật.", "Phải nhớ địa điểm, thời gian.", "Phải nhớ các con số và trình tự sự kiện."], ans: 3, 
+            exp: "Step-by-Step 拆解：\n1. 對話重點捕捉：女方抱怨「bắt nhớ chính xác các con số... và trình tự các sự kiện」(硬要記數字和事件順序)。選項 D 完美符合。",
+            lines: [
+                { s: "Nam", vn: "Em ghét môn Lịch sử quá. Thầy giáo bắt học thuộc lòng nhiều thứ kinh khủng.", zh: "我太討厭歷史課了。老師逼著死背好多恐怖的東西。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775616866/29-01_Em_gh%C3%A9t_m%C3%B4n_L%E1%BB%8Bch_s%E1%BB%AD_qu%C3%A1._Th%E1%BA%A7y_gi%C3%A1o_b%E1%BA%AFt_h%E1%BB%8Dc_thu%E1%BB%99c_l%C3%B2ng_nhi%E1%BB%81u_th%E1%BB%A9_kinh_kh%E1%BB%A7ng._ysrdnr.mp3", g: "Step-by-Step 拆解：\n1. 強迫動詞：Bắt + V (強迫做某事)。\n2. 慣用語：Học thuộc lòng (死背)。" },
+                { s: "Nữ", vn: "Đúng vậy. Nhớ tên nhân vật hay địa điểm thì còn đỡ, chứ bắt nhớ chính xác các con số như ngày tháng năm và trình tự các sự kiện thì em chịu luôn, rất dễ nhầm lẫn.", zh: "對啊。記人物或地點名字還算好，硬要精準記住年月日那些數字和事件順序，我就投降了，非常容易搞混。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775616866/29-02_%C4%90%C3%BAng_v%E1%BA%ADy._Nh%E1%BB%9B_t%C3%AAn_nh%C3%A2n_v%E1%BA%ADt_hay_%C4%91%E1%BB%8Ba_%C4%91i%E1%BB%83m_th%C3%AC_c%C3%B2n_%C4%91%E1%BB%A1_ch%E1%BB%A9_b%E1%BA%AFt_nh%E1%BB%9B_ch%C3%ADnh_x%C3%A1c_c%C3%A1c_con_s%E1%BB%91_nh%C6%B0_ng%C3%A0y_th%C3%A1ng_n%C4%83m_v%C3%A0_tr%C3%ACnh_t%E1%BB%B1_c%C3%A1c_s%E1%BB%B1_ki%E1%BB%87n_th%C3%AC_em_ch%E1%BB%8Bu_lu%C3%B4n_r%E1%BA%A5t_d%E1%BB%85_nh%E1%BA%A7m_l%E1%BA%ABn._ez2cyo.mp3", g: "Step-by-Step 拆解：\n1. 對比語氣：...thì còn đỡ, chứ... (還算好，但是...)。\n2. 口語表達：Chịu luôn (受不了/投降)。" }
+            ]
+        },
+        { 
+            id: 30, context: "校園情境：解釋與因果", 
+            text: "Theo lời giáo viên, điều gì là quan trọng nhất trong giờ học của ông?", 
+            opts: ["Giải thích được nguyên nhân xảy ra sự kiện.", "Chỉ cần nhớ được các chi tiết.", "Học thuộc lòng từng chi tiết.", "Chỉ cần nhớ thời gian."], ans: 0, 
+            exp: "Step-by-Step 拆解：\n1. 重點擷取：男老師說「điều tôi cần nhất là... giải thích được nguyên nhân」(我最需要的是能解釋原因)。選項 A 完全符合。",
+            lines: [
+                { s: "Nam", vn: "Trong giờ học của tôi, các em không cần phải học vẹt từng ngày tháng hay tên sự kiện chi tiết.", zh: "在我的課堂上，你們不需要死背每個日期或詳細的事件名稱。", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775617251/30-01_Trong_gi%E1%BB%9D_h%E1%BB%8Dc_c%E1%BB%A7a_t%C3%B4i_c%C3%A1c_em_kh%C3%B4ng_c%E1%BA%A7n_ph%E1%BA%A3i_h%E1%BB%8Dc_v%E1%BA%B9t_t%E1%BB%ABng_ng%C3%A0y_th%C3%A1ng_hay_t%C3%AAn_s%E1%BB%B1_ki%E1%BB%87n_chi_ti%E1%BA%BFt._sdssrx.mp3", g: "Step-by-Step 拆解：\n1. 否定助動詞：Không cần phải + V (不需要必須...= 不必做某事)。\n2. 慣用語：Học vẹt (像鸚鵡一樣死背)。" },
+                { s: "Nữ", vn: "Vậy thầy đánh giá học sinh qua tiêu chí nào?", zh: "那老師您透過什麼標準評估學生？", a: "https://res.cloudinary.com/dm1ksvptk/video/upload/v1775617251/30-02_V%E1%BA%ADy_th%E1%BA%A7y_%C4%91%C3%A1nh_gi%C3%A1_h%E1%BB%8Dc_sinh_qua_ti%C3%AAu_ch%C3%AD_n%C3%A0o_nkboyx.mp3", g: "Step-by-Step 拆解：\n1. 介系詞結構：Đánh giá... qua... (透過...評估...)。" },
+                { s: "Nam", vn: "Điều tôi cần nhất là các em hiểu và giải thích được nguyên nhân tại sao sự kiện lịch sử đó lại xảy ra.", zh: "我最需要的是你們能理解，並解釋出那起歷史事件為什麼會發生的原因。", a: "", g: "Step-by-Step 拆解：\n1. 名詞子句當主詞：Điều... là... (這件事...是...)。\n2. 動詞補語：Giải thích được (能解釋，V+được 表能力/結果)。" }
+            ]
+        }
+    ]
+};
+
+const app = {
+    state: {
+        selectedOpt: null,
+        answers: { part1: {}, part2: {} },
+        stats: {
+            part1: { answered: 0, correct: 0 },
+            part2: { answered: 0, correct: 0 }
+        }
+    },
+    init: () => {
+        app.renderChart();
+        app.renderList();
+        app.loadContent('part1', 1);
+    },
+    switchTab: (tab) => {
+        const player = document.getElementById('global-audio-player');
+        if (player && !player.paused) { player.pause(); }
+        
+        const d = document.getElementById('view-dashboard'), p = document.getElementById('view-practice');
+        const td = document.getElementById('tab-dashboard'), tp = document.getElementById('tab-practice');
+        if (tab === 'dashboard') {
+            d.classList.remove('hidden'); p.classList.add('hidden');
+            td.classList.add('bg-vn-accent', 'shadow-inner'); td.classList.remove('hover:bg-white/20', 'text-white/90');
+            tp.classList.remove('bg-vn-accent', 'shadow-inner'); tp.classList.add('hover:bg-white/20', 'text-white/90');
+        } else {
+            d.classList.add('hidden'); p.classList.remove('hidden');
+            tp.classList.add('bg-vn-accent', 'shadow-inner'); tp.classList.remove('hover:bg-white/20', 'text-white/90');
+            td.classList.remove('bg-vn-accent', 'shadow-inner'); td.classList.add('hover:bg-white/20', 'text-white/90');
+        }
+    },
+    renderChart: () => {
+        const ctx = document.getElementById('typeChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Part 1 單句問答 (核心單字/反射)', 'Part 2 情境對話 (邏輯/上下文)'],
+                datasets: [{
+                    data: [20, 10],
+                    backgroundColor: ['#3A5A40', '#D97757'],
+                    borderWidth: 2,
+                    borderColor: '#FDFBF7'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { family: "'Noto Sans TC', sans-serif" }, color: '#2D3748' } },
+                    tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw} 題` } }
+                }
+            }
+        });
+    },
+    renderList: () => {
+        const l = document.getElementById('question-list');
+        l.innerHTML = '';
+        const createBtn = (type, q) => {
+            const b = document.createElement('button');
+            b.className = `w-full text-left p-2 sm:p-3 rounded-xl transition-all duration-200 border-2 border-transparent hover:bg-gray-50 focus:outline-none mb-1 group q-btn`;
+            b.id = `btn-${type}-${q.id}`;
+            b.onclick = () => app.loadContent(type, q.id);
+            b.innerHTML = `
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-1">
+                    <span class="font-bold text-vn-primary text-sm sm:text-base">Q.${q.id}</span>
+                    <span class="text-[10px] uppercase font-bold text-white ${type === 'part1' ? 'bg-vn-primary' : 'bg-vn-accent'} px-1.5 py-0.5 rounded-md tracking-wider w-fit shrink-0">${type === 'part1' ? '單句' : '對話'}</span>
+                </div>
+            `;
+            l.appendChild(b);
+        };
+        db.part1.forEach(q => createBtn('part1', q));
+        db.part2.forEach(q => createBtn('part2', q));
+    },
+    loadContent: (type, id) => {
+        const player = document.getElementById('global-audio-player');
+        if (player && !player.paused) { player.pause(); }
+        
+        document.querySelectorAll('.q-btn').forEach(b => b.classList.remove('bg-vn-highlight', 'border-vn-secondary', 'shadow-sm'));
+        const activeBtn = document.getElementById(`btn-${type}-${id}`);
+        if (activeBtn) activeBtn.classList.add('bg-vn-highlight', 'border-vn-secondary', 'shadow-sm');
+
+        const t = document.getElementById('detail-title'), s = document.getElementById('detail-subtitle'), c = document.getElementById('content-container');
+        c.innerHTML = '';
+        let q = db[type].find(x => x.id === id);
+
+        // 讀取是否已經作答過
+        const isAnswered = app.state.answers[type][id] !== undefined;
+        const userAns = isAnswered ? app.state.answers[type][id] : null;
+
+        if (type === 'part1') {
+            t.innerText = `Question ${q.id}`;
+            s.innerText = "Part 1: 單句問答訓練 (請盲聽並選出正確回應)";
+            c.innerHTML = `
+                <div class="animate-fade-in max-w-4xl mx-auto flex flex-col h-full">
+                    <div class="mb-3 sm:mb-4 text-center bg-gray-50 p-3 sm:p-4 rounded-xl border border-gray-100 flex flex-col items-center">
+                        <p class="text-xs sm:text-sm text-gray-500 font-bold mb-2">🎧 點擊播放音檔，聽取題目後作答 (盲聽)</p>
+                        <button onclick="app.play('${q.audio}', this)" class="bg-vn-primary text-white w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center hover:scale-105 transition-transform shadow-md">
+                            <span class="text-xl sm:text-2xl ml-1 play-icon">▶</span>
+                        </button>
+                    </div>
+                    <div class="space-y-2 sm:space-y-3 mb-4" id="quiz-opts">
+                        ${q.opts.map((opt, i) => `
+                            <button id="opt-${i}" onclick="app.selectOpt(${i}, ${isAnswered})" class="w-full text-left p-3 sm:p-4 rounded-xl border-2 border-gray-100 hover:border-vn-secondary transition-colors flex items-center group">
+                                <span class="shrink-0 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mr-3 font-bold transition-colors text-sm sm:text-base">${String.fromCharCode(65+i)}</span>
+                                <span class="text-sm sm:text-lg text-gray-800">${opt}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    ${!isAnswered ? `<button id="submit-btn" onclick="app.submitAns('${type}', ${q.id}, ${q.ans}, \`${q.text}\`, \`${q.exp}\`)" class="w-full bg-vn-accent text-white py-2.5 sm:py-3 rounded-xl font-bold text-base sm:text-lg hover:bg-opacity-90 transition shadow-md mb-4 disabled:opacity-50 disabled:cursor-not-allowed" disabled>送出答案</button>` : ''}
+                    <div id="quiz-feedback" class="hidden mb-4"></div>
+                </div>
+            `;
+            if (isAnswered) { setTimeout(() => app.checkAns(userAns, q.ans, type, q.text, q.exp), 50); }
+        } else {
+            t.innerText = `Question ${q.id}`;
+            s.innerText = `Part 2 情境：${q.context}`;
+            
+            let htmlStr = `
+                <div class="animate-fade-in max-w-4xl mx-auto flex flex-col h-full">
+                    <!-- 緊湊型作答區：將題目與播放按鈕整合，減少垂直佔用 -->
+                    <div class="mb-4 bg-vn-bg p-3 sm:p-4 rounded-xl border border-vn-highlight shadow-sm">
+                        <h3 class="text-lg sm:text-xl font-bold text-vn-primary flex items-start mb-3">
+                            <span class="mr-2">❓</span>
+                            <span class="blur-text" onclick="this.classList.toggle('revealed')" title="點擊顯示題目（建議盲聽作答）">${q.text}</span>
+                        </h3>
+                        <!-- 音檔播放區 -->
+                        <div class="flex flex-wrap gap-2 items-center bg-white p-2 rounded-lg border border-gray-200">
+                            <span class="text-sm font-bold text-vn-primary mr-2 hidden sm:inline">🎧 聽對話：</span>
+                            ${q.lines.map((l, i) => {
+                                const isM = l.s.includes('Nam');
+                                const icon = isM ? '👨' : '👩';
+                                return `<button onclick="app.play('${l.a}', this)" class="flex items-center gap-1 px-2 py-1.5 bg-gray-50 border border-gray-300 rounded-md hover:bg-vn-accent hover:text-white hover:border-vn-accent transition-all text-gray-700 text-sm font-medium group active:scale-95">
+                                    <span>${icon} 句${i+1}</span>
+                                    <span class="text-xs ml-1 text-vn-primary group-hover:text-white play-icon">▶</span>
+                                </button>`;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- 作答選項 -->
+                    <div class="space-y-2 sm:space-y-3 mb-4" id="quiz-opts">
+                        ${q.opts.map((opt, i) => `
+                            <button id="opt-${i}" onclick="app.selectOpt(${i}, ${isAnswered})" class="w-full text-left p-3 sm:p-4 rounded-xl border-2 border-gray-100 hover:border-vn-secondary transition-colors flex items-center group">
+                                <span class="shrink-0 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mr-3 font-bold transition-colors text-sm sm:text-base">${String.fromCharCode(65+i)}</span>
+                                <span class="text-sm sm:text-lg text-gray-800">${opt}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    
+                    ${!isAnswered ? `<button id="submit-btn" onclick="app.submitAns('${type}', ${q.id}, ${q.ans}, \`${q.text}\`, \`${q.exp}\`)" class="w-full bg-vn-accent text-white py-2.5 sm:py-3 rounded-xl font-bold text-base sm:text-lg hover:bg-opacity-90 transition shadow-md mb-4 disabled:opacity-50 disabled:cursor-not-allowed" disabled>送出答案</button>` : ''}
+                    <div id="quiz-feedback" class="hidden mb-4"></div>
+
+                    <!-- 越南文原文與解析區 (預設隱藏，作答後才顯示) -->
+                    <div id="dialogue-transcript-section" class="mt-2 border-t-2 border-gray-100 pt-4 sm:pt-6 hidden">
+                        <p class="text-xs sm:text-sm text-gray-500 mb-4 text-center font-medium bg-gray-50 py-2 rounded-lg">💡 聽力原文與跟讀區：點擊模糊文字顯示原文與語法拆解。</p>
+                        <div id="dialogue-lines-container"></div>
+                    </div>
+                </div>
+            `;
+            c.innerHTML = htmlStr;
+
+            if (isAnswered) { setTimeout(() => app.checkAns(userAns, q.ans, type, q.text, q.exp), 50); }
+
+            const dContainer = document.getElementById('dialogue-lines-container');
+            if(dContainer) {
+                q.lines.forEach((l, i) => {
+                    const isM = l.s.includes('Nam');
+                    const wrap = document.createElement('div');
+                    wrap.className = `flex w-full ${isM ? 'justify-start' : 'justify-end'} animate-fade-in mb-4 sm:mb-6`;
+                    wrap.style.animationDelay = `${i * 100}ms`;
+
+                    let audioBtn = l.a ? `<button onclick="app.play('${l.a}', this)" class="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gray-100 hover:bg-vn-accent hover:text-white transition-colors flex items-center justify-center text-gray-600 shadow-sm"><span class="text-lg sm:text-xl ml-1 play-icon">▶</span></button>` : `<div class="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gray-50 flex items-center justify-center text-gray-300" title="無音檔">🔇</div>`;
+
+                    wrap.innerHTML = `
+                        <div class="w-[95%] md:w-[85%] flex flex-col ${isM ? 'text-left' : 'text-right'}">
+                            <span class="text-[10px] sm:text-xs font-bold text-gray-400 mb-1 px-2 uppercase tracking-wide">${isM ? '👨' : '👩'} ${l.s}</span>
+                            <div class="p-3 sm:p-5 rounded-2xl shadow-sm border ${isM ? 'bg-white border-l-4 border-vn-primary' : 'bg-[#F9FAFB] border-r-4 border-vn-accent'}">
+                                <div class="flex items-start gap-3 sm:gap-4">
+                                    ${isM ? audioBtn : ''}
+                                    <div class="flex-grow">
+                                        <p class="text-base sm:text-xl font-medium text-gray-800 blur-text leading-relaxed" onclick="this.classList.toggle('revealed')" title="點擊顯示原文">${l.vn}</p>
+                                    </div>
+                                    ${!isM ? audioBtn : ''}
+                                </div>
+                                <div class="mt-3 sm:mt-4 pt-2 sm:pt-3 border-t border-gray-100 text-left">
+                                    <p class="text-gray-600 text-sm sm:text-base">${l.zh}</p>
+                                </div>
+                                <div class="bg-vn-bg p-3 sm:p-4 rounded-xl border border-vn-highlight mt-3 sm:mt-4 text-left">
+                                    <p class="text-xs sm:text-sm text-gray-700 leading-relaxed font-sans">
+                                        <strong class="text-vn-primary block mb-1.5 sm:mb-2 text-[10px] sm:text-xs uppercase tracking-widest border-b border-gray-200 pb-1">💡 Step-by-Step 語法拆解</strong>
+                                        ${l.g.replace(/([a-zA-Z\s\.\,\?!]+)/g, '<span class="font-serif-tc text-vn-primary font-bold">$1</span>').replace(/\n/g, '<br/>')}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    dContainer.appendChild(wrap);
+                });
+            }
+        }
+    },
+    selectOpt: (idx, isAnswered) => {
+        if (isAnswered) return;
+        app.state.selectedOpt = idx;
+        const opts = document.getElementById('quiz-opts').children;
+        for (let i = 0; i < opts.length; i++) {
+            opts[i].classList.remove('bg-blue-50', 'border-blue-400');
+            opts[i].querySelector('span').classList.remove('bg-blue-500', 'text-white', 'border-blue-500');
+            opts[i].querySelector('span').classList.add('bg-gray-100', 'text-gray-500');
+            if (i === idx) {
+                opts[i].classList.add('bg-blue-50', 'border-blue-400');
+                opts[i].querySelector('span').classList.remove('bg-gray-100', 'text-gray-500');
+                opts[i].querySelector('span').classList.add('bg-blue-500', 'text-white');
+            }
+        }
+        document.getElementById('submit-btn').disabled = false;
+    },
+    submitAns: (type, qId, correct, qText, exp) => {
+        const selected = app.state.selectedOpt;
+        if (selected === null) return;
+
+        // 記錄作答
+        app.state.answers[type][qId] = selected;
+        app.state.stats[type].answered += 1;
+        if (selected === correct) {
+            app.state.stats[type].correct += 1;
+        }
+        app.updateStatsUI();
+
+        // 檢查答案並顯示回饋
+        app.checkAns(selected, correct, type, qText, exp);
+        
+        // 隱藏送出按鈕
+        const submitBtn = document.getElementById('submit-btn');
+        if (submitBtn) submitBtn.style.display = 'none';
+        
+        app.state.selectedOpt = null; // 重置選擇
+    },
+    updateStatsUI: () => {
+        const p1 = app.state.stats.part1;
+        const p2 = app.state.stats.part2;
+        const p1Wrong = p1.answered - p1.correct;
+        const p2Wrong = p2.answered - p2.correct;
+        const p1Acc = p1.answered > 0 ? Math.round((p1.correct / p1.answered) * 100) : 0;
+        const p2Acc = p2.answered > 0 ? Math.round((p2.correct / p2.answered) * 100) : 0;
+        
+        const s1 = document.getElementById('stat-p1');
+        const s2 = document.getElementById('stat-p2');
+        if (s1) s1.innerText = `${p1.correct}對/${p1Wrong}錯(${p1Acc}%)`;
+        if (s2) s2.innerText = `${p2.correct}對/${p2Wrong}錯(${p2Acc}%)`;
+    },
+    checkAns: (selected, correct, type, qText, exp) => {
+        const opts = document.getElementById('quiz-opts').children;
+        for (let i=0; i<opts.length; i++) {
+            opts[i].disabled = true;
+            opts[i].classList.remove('hover:border-vn-secondary', 'hover:bg-vn-bg', 'cursor-pointer', 'bg-blue-50', 'border-blue-400');
+            opts[i].querySelector('span').classList.remove('bg-blue-500');
+            
+            if (i === correct) {
+                opts[i].classList.add('border-green-500', 'bg-green-50');
+                opts[i].querySelector('span').classList.remove('bg-gray-100', 'text-gray-500');
+                opts[i].querySelector('span').classList.add('bg-green-500', 'text-white');
+            } else if (i === selected && selected !== correct) {
+                opts[i].classList.add('border-red-400', 'bg-red-50', 'opacity-50');
+                opts[i].querySelector('span').classList.remove('bg-gray-100', 'text-gray-500');
+                opts[i].querySelector('span').classList.add('bg-red-400', 'text-white');
+            } else {
+                opts[i].classList.add('opacity-50');
+            }
+        }
+        
+        const fb = document.getElementById('quiz-feedback');
+        fb.classList.remove('hidden');
+        fb.classList.add('animate-fade-in');
+        
+        // 作答後解鎖顯示 Part 2 的對話原文與翻譯區塊
+        const transcriptSection = document.getElementById('dialogue-transcript-section');
+        if (transcriptSection) {
+            transcriptSection.classList.remove('hidden');
+            transcriptSection.classList.add('animate-fade-in');
+        }
+
+        let feedbackTitle = type === 'part1' ? '🎧 聽力原文' : '📝 題目解析';
+
+        // 作答後將被模糊的題目自動解開
+        const blurredTitle = document.querySelector('h3 span.blur-text');
+        if (blurredTitle) {
+            blurredTitle.classList.add('revealed');
+        }
+
+        fb.innerHTML = `
+            <div class="bg-vn-bg p-4 sm:p-6 rounded-2xl border border-vn-highlight shadow-sm">
+                <div class="mb-3 sm:mb-4 pb-2 sm:pb-3 border-b border-gray-200 text-left">
+                    <p class="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">${feedbackTitle}</p>
+                    <p class="text-base sm:text-lg text-vn-primary font-bold">${qText}</p>
+                </div>
+                <p class="text-xs sm:text-sm text-gray-700 leading-relaxed font-sans text-left">
+                    <strong class="text-vn-accent block mb-1.5 sm:mb-2 text-[10px] sm:text-xs uppercase tracking-widest">💡 拆解解析</strong>
+                    ${exp.replace(/\n/g, '<br/>')}
+                </p>
+            </div>
+        `;
+    },
+    play: (url, btn) => {
+        if (!url || url.trim() === '') {
+            alert("目前此句沒有設定音檔喔！");
+            return;
+        }
+        
+        const player = document.getElementById('global-audio-player');
+        
+        if (!player.paused) {
+            player.pause();
+            // 重置所有播放按鈕圖示
+            document.querySelectorAll('.play-icon').forEach(icon => {
+                icon.innerText = '▶';
+            });
+        }
+        
+        player.src = url;
+        player.load(); 
+        
+        const playPromise = player.play();
+        if (playPromise !== undefined) {
+            playPromise.catch((e) => {
+                console.error("Audio playback failed:", e);
+                alert("音檔無法播放！請確認 Cloudinary 網址是否有效，或瀏覽器是否阻擋播放。");
+            });
+        }
+        
+        // 安全修改按鈕內的播放圖示 (避免洗掉原本的 HTML 結構)
+        const currentIcon = btn.querySelector('.play-icon');
+        if (currentIcon) currentIcon.innerText = '⏸';
+        
+        player.onended = () => {
+            if (currentIcon) currentIcon.innerText = '▶';
+        };
+    }
+};
+
+document.addEventListener('DOMContentLoaded', app.init);
+</script>
+</body>
+</html>
